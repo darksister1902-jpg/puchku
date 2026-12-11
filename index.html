@@ -1,0 +1,259 @@
+import numpy as np
+import matplotlib.pyplot as plt
+import matplotlib.animation as animation
+from matplotlib.patches import FancyBboxPatch, Polygon, Circle, Ellipse
+
+
+def draw_rose(ax, cx, cy, scale=1.0, base_color="#c92a42", highlight_color="#ff6b81", progress=1.0):
+    """Draw a layered stylized rose at (cx, cy) scaled by `progress` (0..1)."""
+    if progress <= 0.05:
+        return
+    p = min(1.0, progress)
+    r_max = 0.065 * scale * p
+
+    # Outer & inner petal layers
+    layers = [
+        (8, r_max * 1.00, base_color, 0.95),
+        (6, r_max * 0.75, highlight_color, 0.95),
+        (5, r_max * 0.48, base_color, 1.00),
+    ]
+    for count, radius, col, alpha in layers:
+        for i in range(count):
+            angle = (2 * np.pi * i / count) + (radius * 25)
+            px = cx + radius * 0.45 * np.cos(angle)
+            py = cy + radius * 0.45 * np.sin(angle)
+            petal = Circle((px, py), radius * 0.55, facecolor=col, edgecolor="none", alpha=alpha, zorder=4)
+            ax.add_patch(petal)
+
+    # Center swirl
+    ax.add_patch(Circle((cx, cy), r_max * 0.24, facecolor="#8c1528", zorder=5))
+
+
+def draw_lily(ax, cx, cy, scale=1.0, angle_deg=0.0, progress=1.0):
+    """Draw a white-and-pink lily blossom at (cx, cy)."""
+    if progress <= 0.05:
+        return
+    p = min(1.0, progress)
+    length = 0.095 * scale * p
+    width = 0.032 * scale * p
+
+    for k in range(6):
+        theta = np.deg2rad(angle_deg + k * 60)
+        dx = np.cos(theta)
+        dy = np.sin(theta)
+        nx = -dy
+        ny = dx
+
+        # Petal diamond/ellipse polygon
+        tip_x = cx + dx * length
+        tip_y = cy + dy * length
+        mid_x = cx + dx * (length * 0.52)
+        mid_y = cy + dy * (length * 0.52)
+
+        poly = Polygon(
+            [
+                (cx, cy),
+                (mid_x + nx * width, mid_y + ny * width),
+                (tip_x, tip_y),
+                (mid_x - nx * width, mid_y - ny * width),
+            ],
+            closed=True,
+            facecolor="#fff8f6",
+            edgecolor="#f3b6c2",
+            linewidth=0.8,
+            zorder=3,
+        )
+        ax.add_patch(poly)
+
+        # Soft pink center stripe along each lily petal
+        ax.plot(
+            [cx + dx * (length * 0.15), cx + dx * (length * 0.72)],
+            [cy + dy * (length * 0.15), cy + dy * (length * 0.72)],
+            color="#e58a9c",
+            linewidth=1.2 * scale * p,
+            alpha=0.85,
+            zorder=4,
+        )
+
+    ax.add_patch(Circle((cx, cy), 0.012 * scale * p, facecolor="#e09f3e", zorder=5))
+
+
+def draw_bouquet(ax, t):
+    """Draw stems, leaves, wrapping cone, ribbon bow, and blooming flowers."""
+    growth = np.clip(t / 2.2, 0.0, 1.0)
+    bloom = np.clip((t - 0.8) / 2.0, 0.0, 1.0)
+
+    # Stems & leaves
+    stem_x = np.linspace(0.50, 0.50, 30)
+    stem_y = np.linspace(0.16, 0.42, 30)
+    visible_n = max(2, int(len(stem_x) * growth))
+    ax.plot(stem_x[:visible_n], stem_y[:visible_n], color="#2d6a4f", linewidth=4.0, zorder=2)
+
+    if growth > 0.35:
+        leaf_p = np.clip((growth - 0.35) / 0.65, 0.0, 1.0)
+        for lx, ly, ang in [(0.44, 0.27, 35), (0.56, 0.29, -35), (0.45, 0.34, 25), (0.55, 0.35, -25)]:
+            leaf = Ellipse(
+                (lx, ly),
+                width=0.075 * leaf_p,
+                height=0.028 * leaf_p,
+                angle=ang,
+                facecolor="#40916c",
+                edgecolor="#1b4332",
+                linewidth=0.6,
+                zorder=2,
+            )
+            ax.add_patch(leaf)
+
+    # Bouquet paper wrap
+    if growth > 0.5:
+        wrap_p = np.clip((growth - 0.5) / 0.5, 0.0, 1.0)
+        wrap_poly = Polygon(
+            [
+                (0.50, 0.16),
+                (0.50 - 0.17 * wrap_p, 0.16 + 0.22 * wrap_p),
+                (0.50 + 0.17 * wrap_p, 0.16 + 0.22 * wrap_p),
+            ],
+            closed=True,
+            facecolor="#d8e2dc",
+            edgecolor="#b7c4bd",
+            alpha=0.88,
+            zorder=2,
+        )
+        ax.add_patch(wrap_poly)
+
+        # Golden ribbon & bow
+        ax.plot([0.44, 0.56], [0.22, 0.22], color="#f4a261", linewidth=4.5 * wrap_p, zorder=3)
+        ax.add_patch(Ellipse((0.47, 0.205), 0.045 * wrap_p, 0.022 * wrap_p, angle=20, facecolor="#e9c46a", zorder=4))
+        ax.add_patch(Ellipse((0.53, 0.205), 0.045 * wrap_p, 0.022 * wrap_p, angle=-20, facecolor="#e9c46a", zorder=4))
+        ax.add_patch(Circle((0.50, 0.215), 0.012 * wrap_p, facecolor="#f4a261", zorder=5))
+
+    # Roses & lilies arrangement
+    roses = [
+        (0.50, 0.45, 1.15, "#c9184a", "#ff758f", 0.0),
+        (0.42, 0.42, 1.00, "#d90429", "#ff8fa3", 0.15),
+        (0.58, 0.42, 1.00, "#c9184a", "#ff758f", 0.20),
+        (0.46, 0.37, 0.95, "#e05780", "#ffb3c6", 0.30),
+        (0.54, 0.37, 0.95, "#d90429", "#ff8fa3", 0.35),
+        (0.50, 0.51, 0.90, "#b5173b", "#ff758f", 0.25),
+    ]
+    for rx, ry, sc, c1, c2, delay in roses:
+        p = np.clip((bloom - delay) / 0.7, 0.0, 1.0)
+        draw_rose(ax, rx, ry, scale=sc, base_color=c1, highlight_color=c2, progress=p)
+
+    lilies = [
+        (0.38, 0.48, 0.95, 15, 0.15),
+        (0.62, 0.48, 0.95, -20, 0.20),
+        (0.44, 0.54, 0.85, 35, 0.30),
+        (0.56, 0.54, 0.85, -35, 0.35),
+    ]
+    for lx, ly, sc, ang, delay in lilies:
+        p = np.clip((bloom - delay) / 0.7, 0.0, 1.0)
+        draw_lily(ax, lx, ly, scale=sc, angle_deg=ang, progress=p)
+
+
+def draw_letter_box(ax):
+    """Draw a stylized letter box with the requested message."""
+    box_x, box_y = 0.08, 0.63
+    box_w, box_h = 0.84, 0.29
+
+    letter_box = FancyBboxPatch(
+        (box_x, box_y),
+        box_w,
+        box_h,
+        boxstyle="round,pad=0.015,rounding_size=0.03",
+        facecolor="#fffaf0",
+        edgecolor="#ff8fa3",
+        linewidth=2.0,
+        alpha=0.96,
+        zorder=10,
+    )
+    ax.add_patch(letter_box)
+
+    # Decorative top envelope accent line
+    ax.plot(
+        [box_x + 0.03, box_x + box_w - 0.03],
+        [box_y + box_h - 0.03, box_y + box_h - 0.03],
+        color="#ff758f",
+        linewidth=1.2,
+        linestyle="--",
+        zorder=11,
+    )
+
+    ax.text(
+        0.50,
+        box_y + box_h - 0.075,
+        'It\'s for you "Meow"',
+        ha="center",
+        va="center",
+        fontsize=14,
+        fontweight="bold",
+        color="#9d174d",
+        zorder=12,
+    )
+
+    ax.text(
+        0.50,
+        box_y + 0.095,
+        '"besi eka eka vable nijeke dekhbi tor gal tipe lal kore debo jedin dekha hobe abar tokhon bujhbi moja meoww"',
+        ha="center",
+        va="center",
+        fontsize=10.5,
+        color="#2b2d42",
+        wrap=True,
+        bbox=dict(boxstyle="round,pad=0.35", facecolor="#fff0f3", edgecolor="none", alpha=0.9),
+        zorder=12,
+    )
+
+
+def main():
+    rng = np.random.default_rng(42)
+    n_petals = 24
+    petal_x = rng.uniform(0.05, 0.95, n_petals)
+    petal_y = rng.uniform(0.05, 0.95, n_petals)
+    petal_speed = rng.uniform(0.004, 0.012, n_petals)
+    petal_drift = rng.uniform(-0.004, 0.004, n_petals)
+
+    fig, ax = plt.subplots(figsize=(6, 9), dpi=100)
+    fig.patch.set_facecolor("#0d0e15")
+
+    def update(frame):
+        ax.clear()
+        ax.set_xlim(0, 1)
+        ax.set_ylim(0, 1)
+        ax.set_facecolor("#0d0e15")
+        ax.axis("off")
+
+        t = frame * 0.05
+        draw_bouquet(ax, t)
+        draw_letter_box(ax)
+
+        # Falling petals
+        nonlocal petal_x, petal_y
+        petal_y = petal_y - petal_speed
+        petal_x = petal_x + petal_drift + 0.002 * np.sin(t * 2.0 + petal_y * 15)
+        reset_mask = petal_y < 0.02
+        petal_y[reset_mask] = 0.60
+        petal_x[reset_mask] = rng.uniform(0.25, 0.75, np.sum(reset_mask))
+
+        for px, py in zip(petal_x, petal_y):
+            ax.add_patch(
+                Ellipse(
+                    (px, py),
+                    width=0.022,
+                    height=0.012,
+                    angle=np.rad2deg(np.sin(t * 3 + px * 10)),
+                    facecolor="#ff758f",
+                    alpha=0.75,
+                    zorder=6,
+                )
+            )
+
+        return []
+
+    ani = animation.FuncAnimation(fig, update, frames=140, interval=50, blit=False)
+    plt.tight_layout(pad=0.2)
+    plt.show()
+
+
+if __name__ == "__main__":
+    main()
